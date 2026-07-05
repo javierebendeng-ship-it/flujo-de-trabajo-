@@ -1,0 +1,358 @@
+import React, { useState, useEffect } from 'react';
+
+// Bancos de datos por defecto (Sugerencias avanzadas del diseño)
+const BANCOS_OPCIONES = {
+  general: ["Opción A", "Opción B", "Sí", "No", "Hazlo ahora", "Espera mejor"],
+  comida: ["Pizza artesanal", "Hamburguesa clásica", "Sushi variado", "Ensalada césar", "Tacos al pastor"],
+  planes: ["Quedarse en casa viendo Anime", "Salir a caminar al parque", "Ir al cine", "Avanzar en el proyecto de código", "Hacer deporte"]
+};
+
+export default function DecidePorMApp() {
+  // --- Estados de la Aplicación ---
+  const [currentScreen, setCurrentScreen] = useState('inicio');
+  const [categoria, setCategoria] = useState('general');
+  const [opcionesUsuario, setOpcionesUsuario] = useState('');
+  const [opcionesActuales, setOpcionesActuales] = useState([]);
+  const [resultado, setResultado] = useState('Cargando...');
+  const [isCargando, setIsCargando] = useState(false);
+  
+  // Historial e interfaz
+  const [historial, setHistorial] = useState(() => {
+    const saved = localStorage.getItem('decideporm_historial');
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [buscador, setBuscador] = useState('');
+  const [filtroRango, setFiltroRango] = useState('todos');
+  const [tema, setTema] = useState('light');
+
+  // Persistencia del historial y tema
+  useEffect(() => {
+    localStorage.setItem('decideporm_historial', JSON.stringify(historial));
+  }, [historial]);
+
+  useEffect(() => {
+    document.body.setAttribute('data-theme', tema);
+  }, [tema]);
+
+  // --- Lógica de Navegación y Negocio ---
+  const procesarYDecidir = () => {
+    let opciones = [];
+    if (categoria === 'personalizado') {
+      if (!opcionesUsuario.trim()) {
+        alert("Por favor introduce opciones válidas separadas por comas.");
+        return;
+      }
+      opciones = opcionesUsuario.split(',').map(o => o.trim()).filter(o => o.length > 0);
+    } else {
+      opciones = [...BANCOS_OPCIONES[categoria]];
+    }
+
+    setOpcionesActuales(opciones);
+    setCurrentScreen('resultado');
+    ejecutarRuleta(opciones);
+  };
+
+  const ejecutarRuleta = (opciones) => {
+    setIsCargando(true);
+    let iteraciones = 0;
+    const maxIteraciones = 8;
+
+    const intervalo = setInterval(() => {
+      const randIndex = Math.floor(Math.random() * opciones.length);
+      setResultado(opciones[randIndex]);
+      iteraciones++;
+
+      if (iteraciones >= maxIteraciones) {
+        clearInterval(intervalo);
+        const finalIndex = Math.floor(Math.random() * opciones.length);
+        const seleccionada = opciones[finalIndex];
+        
+        setResultado(seleccionada);
+        setIsCargando(false);
+
+        // Guardar en el historial
+        const nuevoRegistro = {
+          id: Date.now(),
+          decision: seleccionada,
+          categoria: categoria,
+          fecha: new Date().toLocaleDateString(),
+          timestamp: Date.now()
+        };
+        setHistorial(prev => [nuevoRegistro, ...prev]);
+      }
+    }, 100);
+  };
+
+  const limpiarHistorial = () => {
+    if (window.confirm("¿Seguro que deseas vaciar todo tu historial de decisiones?")) {
+      setHistorial([]);
+    }
+  };
+
+  // --- Métricas y Estadísticas Avanzadas ---
+  const obtenerEstadisticas = () => {
+    if (historial.length === 0) return { topCat: '-', ordenados: [] };
+
+    const contadorCat = {};
+    const contadorOpciones = {};
+
+    historial.forEach(r => {
+      contadorCat[r.categoria] = (contadorCat[r.categoria] || 0) + 1;
+      contadorOpciones[r.decision] = (contadorOpciones[r.decision] || 0) + 1;
+    });
+
+    const topCat = Object.keys(contadorCat).reduce((a, b) => contadorCat[a] > contadorCat[b] ? a : b);
+    const ordenados = Object.entries(contadorOpciones)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5);
+
+    return { topCat: topCat.toUpperCase(), ordenados };
+  };
+
+  const { topCat, ordenados } = obtenerEstadisticas();
+
+  // --- Filtrado del Historial ---
+  const registrosFiltrados = historial.filter(r => {
+    const coincideBusqueda = r.decision.toLowerCase().includes(buscador.toLowerCase());
+    let coincideFiltro = true;
+
+    if (filtroRango === '30') {
+      const hace30Dias = Date.now() - (30 * 24 * 60 * 60 * 1000);
+      coincideFiltro = r.timestamp >= hace30Dias;
+    } else if (filtroRango === 'comida') {
+      coincideFiltro = r.categoria === 'comida';
+    }
+
+    return coincideBusqueda && coincideFiltro;
+  });
+
+  return (
+    <div style={styles.appContainer}>
+      <style>{`
+        :root {
+          --bg-body: #fdfbf7;
+          --bg-container: #ffffff;
+          --text-main: #333333;
+          --text-muted: #666666;
+          --primary: #28a745;
+          --secondary: #6c757d;
+          --accent: #007bff;
+          --border-box: #e2e8f0;
+          --bg-box: #f8fafc;
+        }
+        [data-theme="dark"] {
+          --bg-body: #121212;
+          --bg-container: #1e1e1e;
+          --text-main: #f3f4f6;
+          --text-muted: #9ca3af;
+          --primary: #4ade80;
+          --secondary: #4b5563;
+          --accent: #3b82f6;
+          --border-box: #374151;
+          --bg-box: #2d3748;
+        }
+        body { background-color: var(--bg-body); color: var(--text-main); transition: all 0.3s; }
+      `}</style>
+
+      <div style={styles.mainContent}>
+        
+        {/* PANTALLA 1: INICIO */}
+        {currentScreen === 'inicio' && (
+          <div style={styles.container}>
+            <h2 style={styles.title}>DecidePorM</h2>
+            <p style={styles.textMuted}>Selecciona una categoría personalizada o introduce tus propias opciones.</p>
+            
+            <label style={styles.label}>Categoría:</label>
+            <select style={styles.select} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+              <option value="general">General (Sí, No, Opción A...)</option>
+              <option value="comida">¿Qué comer hoy?</option>
+              <option value="planes">Planes de fin de semana</option>
+              <option value="personalizado">Mis propias opciones...</option>
+            </select>
+
+            {categoria === 'personalizado' && (
+              <input 
+                type="text" 
+                style={styles.input} 
+                placeholder="Ej: Pizza, Hamburguesa, Sushi" 
+                value={opcionesUsuario}
+                onChange={(e) => setOpcionesUsuario(e.target.value)}
+              />
+            )}
+
+            <button style={{...styles.btn, ...styles.btnBlue}} onClick={procesarYDecidir}>Tomar Decisión</button>
+          </div>
+        )}
+
+        {/* PANTALLA 2: RESULTADO */}
+        {currentScreen === 'resultado' && (
+          <div style={styles.container}>
+            <h2 style={styles.title}>Tu destino es:</h2>
+            <div style={styles.resultBox}>
+              {isCargando ? "Pensando..." : resultado}
+            </div>
+            <p style={{ fontStyle: 'italic', color: 'var(--text-muted)' }}>Categoría: {categoria.toUpperCase()}</p>
+            
+            <button style={{...styles.btn, ...styles.btnPrimary}} onClick={() => ejecutarRuleta(opcionesActuales)} disabled={isCargando}>
+              Girar de nuevo
+            </button>
+            <button style={{...styles.btn, ...styles.btnSecondary}} onClick={() => setCurrentScreen('inicio')} disabled={isCargando}>
+              Cambiar Opciones
+            </button>
+          </div>
+        )}
+
+        {/* PANTALLA 3: HISTORIAL */}
+        {currentScreen === 'historial' && (
+          <div style={styles.container}>
+            <h2 style={styles.title}>Historial</h2>
+            <input 
+              type="text" 
+              style={styles.input} 
+              placeholder="Buscar decisión..." 
+              value={buscador}
+              onChange={(e) => setBuscador(e.target.value)}
+            />
+            <select style={styles.select} value={filtroRango} onChange={(e) => setFiltroRango(e.target.value)}>
+              <option value="todos">Todos los registros</option>
+              <option value="30">Últimos 30 días</option>
+              <option value="comida">Solo categoría: Comida</option>
+            </select>
+
+            <div style={styles.listContainer}>
+              {registrosFiltrados.length === 0 ? (
+                <p style={{textAlign: 'center', color: 'var(--text-muted)'}}>No hay decisiones registradas.</p>
+              ) : (
+                registrosFiltrados.map(r => (
+                  <div key={r.id} style={styles.listItem}>
+                    <div><strong>{r.decision}</strong><br/><span style={{fontSize: '10px', opacity: 0.7}}>{r.categoria}</span></div>
+                    <div style={styles.time}>{r.fecha}</div>
+                  </div>
+                ))
+              )}
+            </div>
+            <button style={{...styles.btn, ...styles.btnSecondary, fontSize: '12px'}} onClick={limpiarHistorial}>Limpiar historial</button>
+          </div>
+        )}
+
+        {/* PANTALLA 4: MÉTRICAS */}
+        {currentScreen === 'metricas' && (
+          <div style={styles.container}>
+            <h2 style={styles.title}>Mis Estadísticas</h2>
+            <div style={styles.statsGrid}>
+              <div style={styles.statCard}>
+                <div style={styles.statNumber}>{historial.length}</div>
+                <p style={{margin: 0, fontSize: '12px'}}>Decisiones</p>
+              </div>
+              <div style={styles.statCard}>
+                <div style={styles.statNumber}>{topCat}</div>
+                <p style={{margin: 0, fontSize: '12px'}}>Top Categoría</p>
+              </div>
+            </div>
+            <h3>Opciones más repetidas</h3>
+            <div style={styles.listContainer}>
+              {ordenados.length === 0 ? (
+                <p style={{color: 'var(--text-muted)'}}>Sin datos suficientes.</p>
+              ) : (
+                ordenados.map(([opcion, cantidad]) => (
+                  <div key={opcion} style={{...styles.listItem, borderLeftColor: 'var(--primary)'}}>
+                    <div>{opcion}</div>
+                    <div><strong>{cantidad} veces</strong></div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* PANTALLA 5: CONFIGURACIÓN */}
+        {currentScreen === 'configuracion' && (
+          <div style={styles.container}>
+            <h2 style={styles.title}>Ajustes</h2>
+            <div style={styles.configRow}>
+              <div>
+                <strong>Modo de interfaz</strong>
+                <span style={{display:'block', fontSize:'12px', color:'var(--text-muted)'}}>Cambia el tema visual</span>
+              </div>
+              <select style={{...styles.select, width: '130px', margin: 0}} value={tema} onChange={(e) => setTema(e.target.value)}>
+                <option value="light">Claro Cálido</option>
+                <option value="dark">Modo Oscuro</option>
+              </select>
+            </div>
+            <hr style={{border: 0, borderTop: '1px solid var(--border-box)', margin: '20px 0'}}/>
+            <p style={{fontSize: '11px', textAlign: 'center'}}>DecidePorM Mobile React v3.0.0</p>
+          </div>
+        )}
+
+      </div>
+
+      {/* BARRA DE NAVEGACIÓN INFERIOR PENSADA PARA MÓVILES */}
+      <nav style={styles.navBar}>
+        <button style={{...styles.navItem, color: currentScreen === 'inicio' ? 'var(--accent)' : 'var(--text-muted)'}} onClick={() => setCurrentScreen('inicio')}>
+          <svg style={styles.navIcon} viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+          Inicio
+        </button>
+        <button style={{...styles.navItem, color: currentScreen === 'historial' ? 'var(--accent)' : 'var(--text-muted)'}} onClick={() => setCurrentScreen('historial')}>
+          <svg style={styles.navIcon} viewBox="0 0 24 24"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.53.85-1.07-3.63-2.16V8z"/></svg>
+          Historial
+        </button>
+        <button style={{...styles.navItem, color: currentScreen === 'metricas' ? 'var(--accent)' : 'var(--text-muted)'}} onClick={() => setCurrentScreen('metricas')}>
+          <svg style={styles.navIcon} viewBox="0 0 24 24"><path d="M10 20h4V4h-4v16zm-6 0h4v-8H4v8zM16 9v11h4V9h-4z"/></svg>
+          Métricas
+        </button>
+        <button style={{...styles.navItem, color: currentScreen === 'configuracion' ? 'var(--accent)' : 'var(--text-muted)'}} onClick={() => setCurrentScreen('configuracion')}>
+          <svg style={styles.navIcon} viewBox="0 0 24 24"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+          Ajustes
+        </button>
+      </nav>
+    </div>
+  );
+}
+
+// --- Estilos Inline Emulados (Compatibles con Entornos Web Rápidos) ---
+const styles = {
+  appContainer: {
+    display: 'flex',
+    flexDirection: 'column',
+    minHeight: '100vh',
+    fontFamily: 'sans-serif'
+  },
+  mainContent: {
+    flex: 1,
+    display: 'flex',
+    alignItems: 'center',
+    justify-content: center,
+    padding: '20px',
+    paddingBottom: '80px'
+  },
+  container: {
+    background: 'var(--bg-container)',
+    padding: '25px',
+    borderRadius: '20px',
+    boxShadow: '0 10px 25px rgba(0,0,0,0.05)',
+    maxWidth: '450px',
+    width: '100%',
+    textAlign: 'center',
+    boxSizing: 'border-box'
+  },
+  title: { margin: '0 0 10px 0' },
+  textMuted: { color: 'var(--text-muted)', fontSize: '14px', marginBottom: '20px' },
+  label: { display: 'block', textAlign: 'left', fontSize: '13px', fontWeight: '600' },
+  select: { width: '100%', padding: '12px', margin: '10px 0', border: '1px solid var(--border-box)', borderRadius: '10px', background: 'var(--bg-container)', color: 'var(--text-main)' },
+  input: { width: '100%', padding: '12px', margin: '10px 0', border: '1px solid var(--border-box)', borderRadius: '10px', background: 'var(--bg-container)', color: 'var(--text-main)', boxSizing: 'border-box' },
+  btn: { border: 'none', padding: '12px 20px', fontSize: '15px', fontWeight: '600', borderRadius: '25px', cursor: 'pointer', width: '100%', marginTop: '10px' },
+  btnBlue: { backgroundColor: 'var(--accent)', color: 'white' },
+  btnPrimary: { backgroundColor: 'var(--primary)', color: '#121212' },
+  btnSecondary: { backgroundColor: 'var(--secondary)', color: 'white' },
+  resultBox: { fontSize: '26px', fontWeight: 'bold', color: 'var(--primary)', margin: '25px 0', padding: '20px', border: '2px dashed var(--primary)', borderRadius: '15px', backgroundColor: 'var(--bg-box)', minHeight: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  listContainer: { textAlign: 'left', maxHeight: '220px', overflowY: 'auto', margin: '15px 0' },
+  listItem: { background: 'var(--bg-box)', padding: '12px', borderRadius: '10px', marginBottom: '8px', borderLeft: '4px solid var(--accent)', fontSize: '14px', display: 'flex', justifyContent: 'space-between' },
+  time: { color: 'var(--text-muted)', fontSize: '11px' },
+  statsGrid: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', margin: '15px 0' },
+  statCard: { background: 'var(--bg-box)', padding: '15px', borderRadius: '12px', border: '1px solid var(--border-box)' },
+  statNumber: { fontSize: '20px', fontWeight: 'bold', color: 'var(--accent)' },
+  configRow: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '20px 0', textAlign: 'left' },
+  navBar: { position: 'fixed', bottom: 0, left: 0, right: 0, height: '65px', background: 'var(--bg-container)', borderTop: '1px solid var(--border-box)', display: 'flex', justifyContent: 'space-around', alignItems: 'center', zIndex: 1000 },
+  navItem: { background: 'none', border: 'none', fontSize: '12px', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center' },
+  navIcon: { width: '22px', height: '22px', marginBottom: '3px', fill: 'currentColor' }
+};
